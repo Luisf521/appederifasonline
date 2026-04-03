@@ -89,4 +89,13 @@ export const statsService = {
   creador: () => api.get('/stats/creador')
 };
 
+// Servicios de upload
+export const uploadService = {
+  subirImagen: (formData) => api.post('/upload/imagen', formData, {
+    headers: {
+      'Content-Type': 'multipart/form-data'
+    }
+  })
+};
+
 export default api;
