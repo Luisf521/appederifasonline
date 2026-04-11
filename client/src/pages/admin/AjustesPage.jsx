@@ -1,7 +1,8 @@
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import AdminSidebar from '../../components/admin/AdminSidebar';
 import { TarjetaAnimada } from '../../components/TarjetaAnimada';
 import { BotonAnimado } from '../../components/BotonAnimado';
+import { notificationService, reportService } from '../../services/api';
 
 const AjustesPage = () => {
   const [notificaciones, setNotificaciones] = useState({
@@ -28,17 +29,100 @@ const AjustesPage = () => {
     tiempoReal: true
   });
 
+  const [loading, setLoading] = useState(false);
+
+  useEffect(() => {
+    cargarConfiguracion();
+  }, []);
+
+  const cargarConfiguracion = async () => {
+    try {
+      const { data } = await notificationService.configuracion();
+      if (data.configuracion) {
+        setNotificaciones(data.configuracion.notificaciones || notificaciones);
+        setAnalitica(data.configuracion.analitica || analitica);
+        if (data.configuracion.smtp?.host) {
+          setSmtpConfig({
+            host: data.configuracion.smtp.host,
+            port: data.configuracion.smtp.port,
+            usuario: data.configuracion.smtp.usuario,
+            password: '',
+            ssl: data.configuracion.smtp.ssl
+          });
+        }
+      }
+    } catch (error) {
+      console.error('Error cargando configuración:', error);
+    }
+  };
+
   const handleToggleNotificacion = (key) => {
     setNotificaciones(prev => ({ ...prev, [key]: !prev[key] }));
+    guardarConfiguracion({ notificaciones: { ...notificaciones, [key]: !notificaciones[key] } });
   };
 
-  const handleExportar = (formato) => {
-    // Simulación de exportación
-    alert(`Exportando reporte en formato ${formato.toUpperCase()}...`);
+  const guardarConfiguracion = async (updates) => {
+    try {
+      setLoading(true);
+      await notificationService.guardarConfiguracion({
+        notificaciones,
+        analitica,
+        smtp: smtpConfig,
+        ...updates
+      });
+    } catch (error) {
+      console.error('Error guardando configuración:', error);
+    } finally {
+      setLoading(false);
+    }
   };
 
-  const handleGuardarSMTP = () => {
-    alert('Configuración SMTP guardada exitosamente');
+  const handleExportar = async (formato) => {
+    try {
+      setLoading(true);
+      if (formato === 'pdf') {
+        await reportService.pdfUsuarios();
+      } else if (formato === 'excel') {
+        const response = await reportService.exportarUsuariosCsv();
+        const url = window.URL.createObjectURL(new Blob([response.data]));
+        const link = document.createElement('a');
+        link.href = url;
+        link.setAttribute('download', `usuarios_${Date.now()}.csv`);
+        document.body.appendChild(link);
+        link.click();
+        link.remove();
+      }
+      alert(`Reporte exportado exitosamente (${formato.toUpperCase()})`);
+    } catch (error) {
+      console.error('Error exportando:', error);
+      alert('Error al exportar el reporte');
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const handleGuardarSMTP = async () => {
+    try {
+      setLoading(true);
+      await guardarConfiguracion({ smtp: smtpConfig });
+      alert('Configuración SMTP guardada exitosamente');
+    } catch (error) {
+      alert('Error al guardar la configuración SMTP');
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const handleProbarSMTP = async () => {
+    try {
+      setLoading(true);
+      const { data } = await notificationService.probarSmtp(smtpConfig);
+      alert(data.success ? 'Configuración SMTP válida' : 'Error en la configuración');
+    } catch (error) {
+      alert('Error al probar la conexión SMTP');
+    } finally {
+      setLoading(false);
+    }
   };
 
   const ToggleSwitch = ({ checked, onChange, label }) => (

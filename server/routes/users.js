@@ -158,16 +158,14 @@ router.delete('/:id', auth, esSuperadmin, async (req, res) => {
   }
 });
 
-// POST /api/users/:id/favoritos/:rifaId - Agregar rifa a favoritos
-router.post('/:id/favoritos/:rifaId', auth, async (req, res) => {
+// POST /api/users/:rifaId/favoritos - Agregar rifa a favoritos
+router.post('/:rifaId/favoritos', auth, async (req, res) => {
   try {
-    if (req.usuario._id.toString() !== req.params.id) {
-      return res.status(403).json({ message: 'No tienes permiso para modificar favoritos' });
-    }
-
-    const usuario = await Usuario.findById(req.params.id);
-    if (!usuario.favoritos.includes(req.params.rifaId)) {
-      usuario.favoritos.push(req.params.rifaId);
+    const usuario = await Usuario.findById(req.usuario._id);
+    const rifaId = req.params.rifaId;
+    
+    if (!usuario.favoritos.includes(rifaId)) {
+      usuario.favoritos.push(rifaId);
       await usuario.save();
     }
 
@@ -177,20 +175,28 @@ router.post('/:id/favoritos/:rifaId', auth, async (req, res) => {
   }
 });
 
-// DELETE /api/users/:id/favoritos/:rifaId - Quitar rifa de favoritos
-router.delete('/:id/favoritos/:rifaId', auth, async (req, res) => {
+// DELETE /api/users/:rifaId/favoritos - Quitar rifa de favoritos
+router.delete('/:rifaId/favoritos', auth, async (req, res) => {
   try {
-    if (req.usuario._id.toString() !== req.params.id) {
-      return res.status(403).json({ message: 'No tienes permiso para modificar favoritos' });
-    }
-
-    const usuario = await Usuario.findById(req.params.id);
-    usuario.favoritos = usuario.favoritos.filter(fav => fav.toString() !== req.params.rifaId);
+    const usuario = await Usuario.findById(req.usuario._id);
+    const rifaId = req.params.rifaId;
+    
+    usuario.favoritos = usuario.favoritos.filter(fav => fav.toString() !== rifaId);
     await usuario.save();
 
     res.json({ message: 'Rifa eliminada de favoritos', favoritos: usuario.favoritos });
   } catch (error) {
     res.status(500).json({ message: 'Error al eliminar favorito', error: error.message });
+  }
+});
+
+// GET /api/users/favoritos - Obtener favoritos del usuario
+router.get('/favoritos', auth, async (req, res) => {
+  try {
+    const usuario = await Usuario.findById(req.usuario._id).populate('favoritos');
+    res.json({ favoritos: usuario.favoritos || [] });
+  } catch (error) {
+    res.status(500).json({ message: 'Error al obtener favoritos', error: error.message });
   }
 });
 

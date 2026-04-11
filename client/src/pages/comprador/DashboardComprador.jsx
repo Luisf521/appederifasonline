@@ -1,7 +1,7 @@
 import { useState, useEffect, useRef } from 'react';
 import { Link, useLocation } from 'react-router-dom';
 import { useAuth } from '../../context/AuthContext';
-import { compraService, rifaService, uploadService } from '../../services/api';
+import { compraService, rifaService, uploadService, usuarioService } from '../../services/api';
 
 const DashboardComprador = () => {
   const { usuario, actualizarPerfil } = useAuth();
@@ -28,6 +28,7 @@ const DashboardComprador = () => {
   const [selectedRifa, setSelectedRifa] = useState(null);
   const [showTablaNumeros, setShowTablaNumeros] = useState(false);
   const [numerosSeleccionados, setNumerosSeleccionados] = useState([]);
+  const [numerosTabla, setNumerosTabla] = useState([]);
   const [searchFilter, setSearchFilter] = useState('');
 
   // Estados para subida de imágenes
@@ -68,9 +69,14 @@ const DashboardComprador = () => {
   const isActive = (path) => location.pathname === path;
 
   const handleGuardarPerfil = async () => {
-    const result = await actualizarPerfil(perfilEditado);
-    if (result.success) {
-      setEditMode(false);
+    try {
+      const result = await actualizarPerfil(perfilEditado);
+      if (result.success) {
+        setEditMode(false);
+        alert('Perfil actualizado exitosamente');
+      }
+    } catch (error) {
+      alert('Error al actualizar el perfil');
     }
   };
 
@@ -106,21 +112,33 @@ const DashboardComprador = () => {
     );
   };
 
-  // Generar números de ejemplo para la tabla
-  const generarNumerosTabla = () => {
-    const numeros = [];
-    for (let i = 0; i < 100; i++) {
-      numeros.push({
-        numero: i.toString().padStart(3, '0'),
-        estado: Math.random() > 0.3 ? 'disponible' : 'tomado'
-      });
+  // Cargar números de la rifa seleccionada
+  const cargarNumerosRifa = async (rifa) => {
+    try {
+      const { data } = await rifaService.obtener(rifa._id);
+      setNumerosTabla(data.rifa.numeros || []);
+    } catch (error) {
+      console.error('Error cargando números:', error);
+      const numeros = [];
+      for (let i = 0; i < 100; i++) {
+        numeros.push({
+          numero: i,
+          estado: 'disponible'
+        });
+      }
+      setNumerosTabla(numeros);
     }
-    return numeros;
   };
 
-  const numerosTabla = generarNumerosTabla();
+  const handleSeleccionarRifa = (rifa) => {
+    setSelectedRifa(rifa);
+    setNumerosSeleccionados([]);
+    cargarNumerosRifa(rifa);
+    setShowTablaNumeros(true);
+  };
 
   const toggleNumeroSeleccionado = (numero) => {
+    if (numerosTabla.find(n => n.numero === numero)?.estado === 'vendido') return;
     if (numerosSeleccionados.includes(numero)) {
       setNumerosSeleccionados(numerosSeleccionados.filter(n => n !== numero));
     } else {
@@ -821,154 +839,126 @@ const DashboardComprador = () => {
                   </div>
                 </div>
 
-                {/* Rifas Disponibles */}
-                <div className="p-4">
-                  <div className="grid grid-cols-2 gap-4 mb-4">
-                    {rifasDisponibles.length > 0 ? (
-                      rifasDisponibles.slice(0, 2).map((rifa) => (
-                        <div 
-                          key={rifa._id}
-                          onClick={() => setSelectedRifa(rifa)}
-                          className={`cursor-pointer rounded-xl overflow-hidden border-2 transition-all ${
-                            selectedRifa?._id === rifa._id 
-                              ? 'border-primary-500' 
-                              : 'border-dark-border hover:border-dark-border-hover'
-                          }`}
-                        >
-                          <div className="h-24 bg-dark-elevated overflow-hidden">
-                            {rifa.imagen ? (
-                              <img src={rifa.imagen} alt="" className="w-full h-full object-cover" />
-                            ) : (
-                              <div className="w-full h-full flex items-center justify-center">
-                                <svg className="w-8 h-8 text-text-muted" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4 16l4.586-4.586a2 2 0 012.828 0L16 16m-2-2l1.586-1.586a2 2 0 012.828 0L20 14m-6-6h.01M6 20h12a2 2 0 002-2V6a2 2 0 00-2-2H6a2 2 0 00-2 2v12a2 2 0 002 2z" />
-                                </svg>
-                              </div>
-                            )}
-                          </div>
-                          <div className="p-3">
-                            <p className="text-text-primary text-sm font-medium truncate">{rifa.nombre}</p>
-                            <p className="text-text-muted text-xs">${rifa.precio?.toLocaleString()}</p>
-                          </div>
-                        </div>
-                      ))
-                    ) : (
-                      // Datos de ejemplo
-                      <>
-                        <div 
-                          onClick={() => setSelectedRifa({ _id: '1', nombre: 'Super Viaje a Cartagena' })}
-                          className={`cursor-pointer rounded-xl overflow-hidden border-2 transition-all ${
-                            selectedRifa?._id === '1' 
-                              ? 'border-primary-500' 
-                              : 'border-dark-border hover:border-dark-border-hover'
-                          }`}
-                        >
-                          <div className="h-24 bg-dark-elevated overflow-hidden">
-                            <img src="https://images.unsplash.com/photo-1507525428034-b723cf961d3e?w=200&h=150&fit=crop" alt="" className="w-full h-full object-cover" />
-                          </div>
-                          <div className="p-3">
-                            <p className="text-text-primary text-sm font-medium">Super Viaje a Cartagena</p>
-                            <p className="text-text-muted text-xs">$250.000</p>
-                          </div>
-                        </div>
-                        <div 
-                          onClick={() => setSelectedRifa({ _id: '2', nombre: 'Moto X' })}
-                          className={`cursor-pointer rounded-xl overflow-hidden border-2 transition-all ${
-                            selectedRifa?._id === '2' 
-                              ? 'border-primary-500' 
-                              : 'border-dark-border hover:border-dark-border-hover'
-                          }`}
-                        >
-                          <div className="h-24 bg-dark-elevated overflow-hidden">
-                            <img src="https://images.unsplash.com/photo-1568772585407-9361f9bf3a87?w=200&h=150&fit=crop" alt="" className="w-full h-full object-cover" />
-                          </div>
-                          <div className="p-3">
-                            <p className="text-text-primary text-sm font-medium">Moto X</p>
-                            <p className="text-text-muted text-xs">$150.000</p>
-                          </div>
-                        </div>
-                      </>
-                    )}
-                  </div>
-
-                  {/* Ver Tabla Buttons */}
-                  <div className="flex gap-2 mb-4">
-                    <button 
-                      onClick={() => setShowTablaNumeros(!showTablaNumeros)}
-                      className="flex-1 py-2 bg-dark-elevated hover:bg-dark-border text-text-primary rounded-lg text-sm transition-colors border border-dark-border"
-                    >
-                      Ver Tabla
-                    </button>
-                    <button 
-                      onClick={() => setShowTablaNumeros(!showTablaNumeros)}
-                      className="flex-1 py-2 bg-dark-elevated hover:bg-dark-border text-text-primary rounded-lg text-sm transition-colors border border-dark-border"
-                    >
-                      Ver Tabla
-                    </button>
-                  </div>
-
-                  {/* Tabla de Números */}
-                  {showTablaNumeros && (
-                    <div className="mb-4">
-                      <div className="flex items-center gap-4 mb-3">
-                        <div className="flex items-center gap-2">
-                          <div className="w-3 h-3 rounded bg-emerald-500"></div>
-                          <span className="text-text-secondary text-xs">Disponible</span>
-                        </div>
-                        <div className="flex items-center gap-2">
-                          <div className="w-3 h-3 rounded bg-red-500"></div>
-                          <span className="text-text-secondary text-xs">Taken</span>
-                        </div>
-                      </div>
-                      <div className="grid grid-cols-10 gap-1">
-                        {numerosTabla.map((item) => (
-                          <button
-                            key={item.numero}
-                            onClick={() => item.estado === 'disponible' && toggleNumeroSeleccionado(item.numero)}
-                            disabled={item.estado === 'tomado'}
-                            className={`aspect-square rounded text-xs font-medium transition-all ${
-                              numerosSeleccionados.includes(item.numero)
-                                ? 'bg-primary-500 text-white'
-                                : item.estado === 'disponible'
-                                ? 'bg-emerald-500/20 text-emerald-400 hover:bg-emerald-500/40'
-                                : 'bg-red-500/20 text-red-400 cursor-not-allowed'
+                  {/* Rifas Disponibles */}
+                  <div className="p-4">
+                    <div className="grid grid-cols-2 gap-4 mb-4">
+                      {rifasDisponibles.length > 0 ? (
+                        rifasDisponibles.slice(0, 2).map((rifa) => (
+                          <div 
+                            key={rifa._id}
+                            onClick={() => handleSeleccionarRifa(rifa)}
+                            className={`cursor-pointer rounded-xl overflow-hidden border-2 transition-all ${
+                              selectedRifa?._id === rifa._id 
+                                ? 'border-primary-500' 
+                                : 'border-dark-border hover:border-dark-border-hover'
                             }`}
                           >
-                            {item.numero}
+                            <div className="h-24 bg-dark-elevated overflow-hidden">
+                              {rifa.imagen ? (
+                                <img src={rifa.imagen} alt="" className="w-full h-full object-cover" />
+                              ) : (
+                                <div className="w-full h-full flex items-center justify-center">
+                                  <svg className="w-8 h-8 text-text-muted" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4 16l4.586-4.586a2 2 0 012.828 0L16 16m-2-2l1.586-1.586a2 2 0 012.828 0L20 14m-6-6h.01M6 20h12a2 2 0 002-2V6a2 2 0 00-2-2H6a2 2 0 00-2 2v12a2 2 0 002 2z" />
+                                  </svg>
+                                </div>
+                              )}
+                            </div>
+                            <div className="p-3">
+                              <p className="text-text-primary text-sm font-medium truncate">{rifa.nombre}</p>
+                              <p className="text-text-muted text-xs">${rifa.precioNumero?.toLocaleString()}</p>
+                            </div>
+                          </div>
+                        ))
+                      ) : (
+                        <div className="col-span-2 text-center py-4 text-text-muted">
+                          No hay rifas disponibles actualmente
+                        </div>
+                      )}
+                    </div>
+
+                    {/* Tabla de Números */}
+                    {showTablaNumeros && selectedRifa && (
+                      <div className="mb-4">
+                        <div className="flex items-center justify-between mb-3">
+                          <p className="text-text-primary text-sm font-medium">
+                            {selectedRifa.nombre}
+                          </p>
+                          <button 
+                            onClick={() => setShowTablaNumeros(false)}
+                            className="text-text-muted hover:text-text-primary"
+                          >
+                            ✕
                           </button>
-                        ))}
+                        </div>
+                        <div className="flex items-center gap-4 mb-3">
+                          <div className="flex items-center gap-2">
+                            <div className="w-3 h-3 rounded bg-emerald-500"></div>
+                            <span className="text-text-secondary text-xs">Disponible</span>
+                          </div>
+                          <div className="flex items-center gap-2">
+                            <div className="w-3 h-3 rounded bg-red-500"></div>
+                            <span className="text-text-secondary text-xs">Vendido</span>
+                          </div>
+                          <div className="flex items-center gap-2">
+                            <div className="w-3 h-3 rounded bg-primary-500"></div>
+                            <span className="text-text-secondary text-xs">Seleccionado</span>
+                          </div>
+                        </div>
+                        <div className="grid grid-cols-10 gap-1">
+                          {numerosTabla.map((item) => (
+                            <button
+                              key={item.numero}
+                              onClick={() => item.estado === 'disponible' && toggleNumeroSeleccionado(item.numero)}
+                              disabled={item.estado === 'vendido'}
+                              className={`aspect-square rounded text-xs font-medium transition-all ${
+                                numerosSeleccionados.includes(item.numero)
+                                  ? 'bg-primary-500 text-white'
+                                  : item.estado === 'vendido'
+                                  ? 'bg-red-500/20 text-red-400 cursor-not-allowed'
+                                  : 'bg-emerald-500/20 text-emerald-400 hover:bg-emerald-500/40'
+                              }`}
+                            >
+                              {item.numero}
+                            </button>
+                          ))}
+                        </div>
                       </div>
-                    </div>
-                  )}
+                    )}
 
-                  {/* Números Seleccionados */}
-                  {numerosSeleccionados.length > 0 && (
-                    <div className="mb-4">
-                      <p className="text-text-secondary text-sm mb-2">Elegir Número Disponible:</p>
-                      <div className="flex flex-wrap gap-2">
-                        {numerosSeleccionados.map((num) => (
-                          <span key={num} className="px-3 py-1 bg-primary-500/20 text-primary-400 rounded-lg text-sm border border-primary-500/30">
-                            {num}
-                          </span>
-                        ))}
+                    {/* Números Seleccionados */}
+                    {numerosSeleccionados.length > 0 && (
+                      <div className="mb-4">
+                        <p className="text-text-secondary text-sm mb-2">Números seleccionados ({numerosSeleccionados.length}):</p>
+                        <div className="flex flex-wrap gap-2">
+                          {numerosSeleccionados.map((num) => (
+                            <span key={num} className="px-3 py-1 bg-primary-500/20 text-primary-400 rounded-lg text-sm border border-primary-500/30">
+                              {num}
+                            </span>
+                          ))}
+                        </div>
+                        <p className="text-text-secondary text-sm mt-2">
+                          Total: ${(numerosSeleccionados.length * (selectedRifa?.precioNumero || 0)).toLocaleString()}
+                        </p>
                       </div>
-                    </div>
-                  )}
+                    )}
 
-                  {/* Proceder a Pago */}
-                  <div className="space-y-2">
-                    <p className="text-text-secondary text-sm">Proceder a Pago</p>
-                    <button className="w-full py-2 bg-dark-elevated hover:bg-dark-border text-text-primary rounded-lg text-sm transition-colors border border-dark-border">
-                      PSE
-                    </button>
-                    <button className="w-full py-2 bg-dark-elevated hover:bg-dark-border text-text-primary rounded-lg text-sm transition-colors border border-dark-border">
-                      Nequi
-                    </button>
-                    <button className="w-full py-2 bg-dark-elevated hover:bg-dark-border text-text-primary rounded-lg text-sm transition-colors border border-dark-border">
-                      Tarjeta de Crédito
-                    </button>
+                    {/* Proceder a Pago */}
+                    {numerosSeleccionados.length > 0 && (
+                      <div className="space-y-2">
+                        <p className="text-text-secondary text-sm">Proceder a Pago</p>
+                        <button className="w-full py-2 bg-dark-elevated hover:bg-dark-border text-text-primary rounded-lg text-sm transition-colors border border-dark-border">
+                          Nequi
+                        </button>
+                        <button className="w-full py-2 bg-dark-elevated hover:bg-dark-border text-text-primary rounded-lg text-sm transition-colors border border-dark-border">
+                          Daviplata
+                        </button>
+                        <button className="w-full py-2 bg-primary-500 hover:bg-primary-600 text-white rounded-lg text-sm transition-colors">
+                          PSE / Tarjeta
+                        </button>
+                      </div>
+                    )}
                   </div>
-                </div>
               </div>
             </div>
           </div>

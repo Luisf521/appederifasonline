@@ -6,6 +6,7 @@ import Footer from './components/Footer';
 import HomePage from './pages/HomePage';
 import LoginPage from './pages/LoginPage';
 import RegistroPage from './pages/RegistroPage';
+import RecuperarPasswordPage from './pages/RecuperarPasswordPage';
 import RifaDetallePage from './pages/RifaDetallePage';
 import DashboardComprador from './pages/comprador/DashboardComprador';
 import DashboardCreador from './pages/creador/DashboardCreador';
@@ -130,6 +131,11 @@ const AppWithToast = () => {
           <Route path="/registro">
             <AuthLayout>
               <RegistroPage />
+            </AuthLayout>
+          </Route>
+          <Route path="/recuperar-password">
+            <AuthLayout>
+              <RecuperarPasswordPage />
             </AuthLayout>
           </Route>
 

@@ -1,5 +1,5 @@
 import { useState, useEffect } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useHistory } from 'react-router-dom';
 import { rifaService } from '../services/api';
 import RifaCard from '../components/RifaCard';
 
@@ -10,7 +10,10 @@ const HomePage = () => {
   const [rifasRecientes, setRifasRecientes] = useState([]);
   const [loading, setLoading] = useState(true);
   const [busqueda, setBusqueda] = useState('');
-  const [filtroEstado, setFiltroEstado] = useState('activa');
+  const [resultadosBusqueda, setResultadosBusqueda] = useState([]);
+  const [buscando, setBuscando] = useState(false);
+  const [mostrarResultados, setMostrarResultados] = useState(false);
+  const history = useHistory();
 
   useEffect(() => {
     cargarRifas();
@@ -36,11 +39,69 @@ const HomePage = () => {
     }
   };
 
+  const buscarRifas = async (termino) => {
+    if (!termino.trim()) {
+      setResultadosBusqueda([]);
+      setMostrarResultados(false);
+      return;
+    }
+
+    setBuscando(true);
+    try {
+      const response = await rifaService.listar({ 
+        busqueda: termino, 
+        estado: 'activa',
+        limit: 10
+      });
+      setResultadosBusqueda(response.data.rifas || []);
+      setMostrarResultados(true);
+    } catch (error) {
+      console.error('Error en búsqueda:', error);
+      setResultadosBusqueda([]);
+    } finally {
+      setBuscando(false);
+    }
+  };
+
+  const handleBusquedaChange = (e) => {
+    const valor = e.target.value;
+    setBusqueda(valor);
+    
+    if (valor.length >= 2) {
+      buscarRifas(valor);
+    } else {
+      setResultadosBusqueda([]);
+      setMostrarResultados(false);
+    }
+  };
+
   const handleBusqueda = (e) => {
     e.preventDefault();
     if (busqueda.trim()) {
-      window.location.href = `/rifas?busqueda=${encodeURIComponent(busqueda)}&estado=${filtroEstado}`;
+      history.push(`/rifas?busqueda=${encodeURIComponent(busqueda)}&estado=activa`);
     }
+  };
+
+  const formatPrice = (price) => {
+    return new Intl.NumberFormat('es-CO', {
+      style: 'currency',
+      currency: 'COP',
+      minimumFractionDigits: 0
+    }).format(price);
+  };
+
+  const formatDate = (dateString) => {
+    return new Date(dateString).toLocaleDateString('es-CO', {
+      day: 'numeric',
+      month: 'short',
+      year: 'numeric'
+    });
+  };
+
+  const cerrarResultados = () => {
+    setMostrarResultados(false);
+    setBusqueda('');
+    setResultadosBusqueda([]);
   };
 
   // Iconos SVG para las estadísticas
@@ -194,23 +255,168 @@ const HomePage = () => {
           </p>
 
           {/* Barra de búsqueda moderna */}
-          <form onSubmit={handleBusqueda} className="max-w-xl mx-auto mb-12 animate-fadeInUp" style={{ animationDelay: '0.2s' }}>
+          <form onSubmit={handleBusqueda} className="max-w-xl mx-auto mb-6 animate-fadeInUp relative" style={{ animationDelay: '0.2s' }}>
             <div className="relative">
               <input
                 type="text"
                 value={busqueda}
-                onChange={(e) => setBusqueda(e.target.value)}
-                placeholder="Buscar Rifas o Loterías..."
+                onChange={handleBusquedaChange}
+                placeholder="Buscar Rifas, Loterías o Creadores..."
                 className="w-full px-6 py-4 bg-slate-800/80 border border-slate-700 rounded-full text-white placeholder-gray-400 focus:outline-none focus:ring-2 focus:ring-purple-500/50 focus:border-purple-500/50 backdrop-blur-sm pr-14"
               />
               <button
                 type="submit"
                 className="absolute right-2 top-1/2 -translate-y-1/2 w-10 h-10 bg-gradient-to-r from-purple-500 to-pink-500 rounded-full flex items-center justify-center text-white hover:from-purple-600 hover:to-pink-600 transition-all duration-300"
               >
-                <Icons.Search />
+                {buscando ? (
+                  <svg className="w-5 h-5 animate-spin" fill="none" viewBox="0 0 24 24">
+                    <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4"></circle>
+                    <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path>
+                  </svg>
+                ) : (
+                  <Icons.Search />
+                )}
               </button>
             </div>
           </form>
+
+          {/* Resultados de búsqueda en Cards */}
+          {mostrarResultados && (
+            <div className="max-w-6xl mx-auto animate-fadeInUp mb-12">
+              <div className="flex items-center justify-between mb-6">
+                <h3 className="text-xl font-bold text-white">
+                  Resultados de búsqueda <span className="text-purple-400">({resultadosBusqueda.length})</span>
+                </h3>
+                <button
+                  onClick={cerrarResultados}
+                  className="flex items-center gap-2 px-4 py-2 bg-slate-800 hover:bg-slate-700 text-gray-300 hover:text-white rounded-lg transition-all border border-slate-700"
+                >
+                  <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />
+                  </svg>
+                  Cerrar
+                </button>
+              </div>
+              
+              {resultadosBusqueda.length === 0 ? (
+                <div className="bg-slate-800/95 backdrop-blur-md rounded-2xl border border-slate-700 p-8 text-center">
+                  <svg className="w-16 h-16 text-gray-500 mx-auto mb-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9.172 16.172a4 4 0 015.656 0M9 10h.01M15 10h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
+                  </svg>
+                  <p className="text-gray-400 text-lg">No se encontraron rifas con ese criterio</p>
+                  <p className="text-gray-500 text-sm mt-2">Intenta con otro término de búsqueda</p>
+                </div>
+              ) : (
+                <>
+                  <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-6">
+                    {resultadosBusqueda.map((rifa) => (
+                      <div 
+                        key={rifa._id}
+                        className="group bg-slate-800/95 backdrop-blur-md rounded-2xl border border-slate-700 overflow-hidden hover:border-purple-500/50 hover:shadow-lg hover:shadow-purple-500/10 transition-all duration-300"
+                      >
+                        {/* Imagen de la rifa */}
+                        <div className="relative h-40 overflow-hidden">
+                          {rifa.imagen ? (
+                            <img 
+                              src={rifa.imagen} 
+                              alt={rifa.nombre} 
+                              className="w-full h-full object-cover group-hover:scale-110 transition-transform duration-500"
+                            />
+                          ) : (
+                            <div className="w-full h-full bg-gradient-to-br from-slate-700 to-slate-800 flex items-center justify-center">
+                              <svg className="w-16 h-16 text-gray-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M7 7h.01M7 3h5c.512 0 1.024.195 1.414.586l7 7a2 2 0 010 2.828l-7 7a2 2 0 01-2.828 0l-7-7A1.994 1.994 0 013 12V7a4 4 0 014-4z" />
+                              </svg>
+                            </div>
+                          )}
+                          {/* Badge de lotería */}
+                          <div className="absolute top-3 left-3">
+                            <span className="px-3 py-1 bg-purple-600/90 text-white text-xs font-medium rounded-full">
+                              {rifa.loteria}
+                            </span>
+                          </div>
+                          {/* Badge de disponibles */}
+                          <div className="absolute top-3 right-3">
+                            <span className="px-3 py-1 bg-green-600/90 text-white text-xs font-medium rounded-full">
+                              {rifa.numerosDisponibles || 0} disp.
+                            </span>
+                          </div>
+                        </div>
+
+                        {/* Contenido de la card */}
+                        <div className="p-5">
+                          {/* Nombre */}
+                          <h4 className="text-white font-bold text-lg mb-2 line-clamp-2 group-hover:text-purple-400 transition-colors">
+                            {rifa.nombre}
+                          </h4>
+
+                          {/* Creador */}
+                          {rifa.creador?.nombre && (
+                            <p className="text-gray-400 text-sm mb-3 flex items-center gap-1">
+                              <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M16 7a4 4 0 11-8 0 4 4 0 018 0zM12 14a7 7 0 00-7 7h14a7 7 0 00-7-7z" />
+                              </svg>
+                              Por {rifa.creador.nombre}
+                            </p>
+                          )}
+
+                          {/* Precio destacado */}
+                          <div className="flex items-center justify-between mb-4">
+                            <div>
+                              <p className="text-gray-500 text-xs">Precio por número</p>
+                              <p className="text-green-400 font-bold text-xl">{formatPrice(rifa.precioNumero)}</p>
+                            </div>
+                            <div className="text-right">
+                              <p className="text-gray-500 text-xs">Sorteo</p>
+                              <p className="text-cyan-400 font-medium text-sm">{formatDate(rifa.fechaSorteo)}</p>
+                            </div>
+                          </div>
+
+                          {/* Barra de progreso */}
+                          <div className="mb-4">
+                            <div className="flex items-center justify-between mb-1">
+                              <span className="text-xs text-gray-400">Progreso de ventas</span>
+                              <span className="text-xs text-purple-400 font-medium">{rifa.progresoVentas || 0}%</span>
+                            </div>
+                            <div className="w-full h-2 bg-slate-700 rounded-full overflow-hidden">
+                              <div 
+                                className="h-full bg-gradient-to-r from-purple-500 to-pink-500 rounded-full transition-all duration-500"
+                                style={{ width: `${rifa.progresoVentas || 0}%` }}
+                              />
+                            </div>
+                          </div>
+
+                          {/* Botón Comprar */}
+                          <Link
+                            to={`/rifa/${rifa._id}`}
+                            className="flex items-center justify-center gap-2 w-full py-3 bg-gradient-to-r from-purple-600 to-pink-600 text-white font-semibold rounded-xl hover:from-purple-700 hover:to-pink-700 transition-all duration-300 shadow-lg shadow-purple-500/25 hover:shadow-purple-500/40 transform hover:-translate-y-0.5"
+                          >
+                            <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 8c-1.657 0-3 .895-3 2s1.343 2 3 2 3 .895 3 2-1.343 2-3 2m0-8c1.11 0 2.08.402 2.599 1M12 8V7m0 1v8m0 0v1m0-1c-1.11 0-2.08-.402-2.599-1M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
+                            </svg>
+                            Comprar Ahora
+                          </Link>
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+
+                  {/* Botón ver todos los resultados */}
+                  <div className="mt-8 text-center">
+                    <Link
+                      to={`/rifas?busqueda=${encodeURIComponent(busqueda)}&estado=activa`}
+                      className="inline-flex items-center gap-2 px-8 py-4 bg-slate-800 hover:bg-slate-700 text-white font-semibold rounded-xl transition-all border border-slate-700 hover:border-purple-500/50"
+                    >
+                      Ver todos los resultados
+                      <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M13 7l5 5m0 0l-5 5m5-5H6" />
+                      </svg>
+                    </Link>
+                  </div>
+                </>
+              )}
+            </div>
+          )}
 
           {/* Estadísticas */}
           <div className="grid grid-cols-2 md:grid-cols-4 gap-4 max-w-3xl mx-auto animate-fadeInUp" style={{ animationDelay: '0.3s' }}>

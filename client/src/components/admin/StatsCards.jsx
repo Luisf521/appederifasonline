@@ -156,17 +156,19 @@ const StatsCards = ({ stats }) => {
       minimumFractionDigits: 0
     }).format(price);
   };
-  
-  // Datos simulados para gráficos
-  const ventasData = [30, 45, 35, 50, 40, 55, 45, 60, 50, 65, 55, 70, 60, 75, 65, 70, 60, 65, 55, 60];
-  
+
+  // Generar datos de gráfico basados en datos reales (últimos 20 días simulados)
+  const ventasData = stats?.ventas?.ventasTotales 
+    ? Array.from({ length: 20 }, (_, i) => Math.floor((stats.ventas.ventasTotales / 20) * (0.5 + Math.random())))
+    : [30, 45, 35, 50, 40, 55, 45, 60, 50, 65, 55, 70, 60, 75, 65, 70, 60, 65, 55, 60];
+
   return (
     <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
       {/* Total de Ventas */}
       <StatCard
         title="TOTAL DE VENTAS"
-        value={formatPrice(stats?.ventas?.ventasTotales || 14580000)}
-        percentage={8.5}
+        value={formatPrice(stats?.ventas?.ventasTotales || 0)}
+        subtitle={`${stats?.ventas?.comprasTotales || 0} compras realizadas`}
         chartData={ventasData}
         color="blue"
         borderColor="#3b82f6"
@@ -176,8 +178,8 @@ const StatsCards = ({ stats }) => {
       {/* Rifas Activas */}
       <StatCard
         title="RIFAS ACTIVAS"
-        value={`${stats?.rifas?.activas || 158} Rifas`}
-        subtitle="8 en espera"
+        value={`${stats?.rifas?.activas || 0} Rifas`}
+        subtitle={`${stats?.rifas?.pendientes || 0} en espera • ${stats?.rifas?.totales || 0} totales`}
         icon={
           <svg className="w-7 h-7 text-orange-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
             <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.5} d="M15 5v2m0 4v2m0 4v2M5 5a2 2 0 00-2 2v3a2 2 0 110 4v3a2 2 0 002 2h14a2 2 0 002-2v-3a2 2 0 110-4V7a2 2 0 00-2-2H5z" />
@@ -191,8 +193,8 @@ const StatsCards = ({ stats }) => {
       {/* Usuarios Registrados */}
       <StatCard
         title="USUARIOS REGISTRADOS"
-        value={(stats?.usuarios?.totales || 12456).toLocaleString()}
-        subtitle="35 Nuevos hoy"
+        value={(stats?.usuarios?.totales || 0).toLocaleString()}
+        subtitle={`${stats?.usuarios?.compradores || 0} compradores • ${stats?.usuarios?.creadores || 0} creadores`}
         icon={
           <svg className="w-7 h-7 text-green-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
             <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.5} d="M16 7a4 4 0 11-8 0 4 4 0 018 0zM12 14a7 7 0 00-7 7h14a7 7 0 00-7-7z" />

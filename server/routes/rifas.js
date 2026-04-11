@@ -36,20 +36,49 @@ router.get('/', async (req, res) => {
     }
     
     if (creador) query.creador = creador;
+
+    let rifas;
+    let total;
+
+    // Búsqueda por nombre, lotería o creador
     if (busqueda) {
+      // Buscar usuarios que coincidan con el nombre del creador
+      const Usuario = require('../models/Usuario');
+      const creadoresCoincidentes = await Usuario.find({
+        nombre: { $regex: busqueda, $options: 'i' }
+      }).select('_id');
+
+      const creadorIds = creadoresCoincidentes.map(c => c._id);
+
       query.$or = [
         { nombre: { $regex: busqueda, $options: 'i' } },
-        { loteria: { $regex: busqueda, $options: 'i' } }
+        { loteria: { $regex: busqueda, $options: 'i' } },
+        { creador: { $in: creadorIds } }
       ];
+
+      total = await Rifa.countDocuments(query);
+      rifas = await Rifa.find(query)
+        .populate('creador', 'nombre fotoPerfil')
+        .select('-numeros')
+        .limit(limit * 1)
+        .skip((page - 1) * limit)
+        .sort(ordenar);
+    } else {
+      total = await Rifa.countDocuments(query);
+      rifas = await Rifa.find(query)
+        .populate('creador', 'nombre fotoPerfil')
+        .select('-numeros')
+        .limit(limit * 1)
+        .skip((page - 1) * limit)
+        .sort(ordenar);
     }
 
-    const total = await Rifa.countDocuments(query);
-    const rifas = await Rifa.find(query)
-      .populate('creador', 'nombre fotoPerfil')
-      .select('-numeros')
-      .limit(limit * 1)
-      .skip((page - 1) * limit)
-      .sort(ordenar);
+    // Convertir a objetos y agregar campos virtuales
+    rifas = rifas.map(r => {
+      const obj = r.toObject();
+      obj.numerosDisponibles = r.numerosDisponibles;
+      return obj;
+    });
 
     res.json({
       rifas,
@@ -65,11 +94,27 @@ router.get('/', async (req, res) => {
 // GET /api/rifas/destacadas - Rifas destacadas
 router.get('/destacadas', async (req, res) => {
   try {
-    const rifas = await Rifa.find({ estado: 'activa', destacada: true })
+    const { busqueda } = req.query;
+    const query = { estado: 'activa', destacada: true };
+    
+    if (busqueda) {
+      query.$or = [
+        { nombre: { $regex: busqueda, $options: 'i' } },
+        { loteria: { $regex: busqueda, $options: 'i' } }
+      ];
+    }
+    
+    let rifas = await Rifa.find(query)
       .populate('creador', 'nombre fotoPerfil')
       .select('-numeros')
       .sort('-fechaCreacion')
       .limit(8);
+
+    rifas = rifas.map(r => {
+      const obj = r.toObject();
+      obj.numerosDisponibles = r.numerosDisponibles;
+      return obj;
+    });
 
     res.json({ rifas });
   } catch (error) {
@@ -80,11 +125,27 @@ router.get('/destacadas', async (req, res) => {
 // GET /api/rifas/mas-vendidas - Rifas más vendidas
 router.get('/mas-vendidas', async (req, res) => {
   try {
-    const rifas = await Rifa.find({ estado: 'activa' })
+    const { busqueda } = req.query;
+    const query = { estado: 'activa' };
+    
+    if (busqueda) {
+      query.$or = [
+        { nombre: { $regex: busqueda, $options: 'i' } },
+        { loteria: { $regex: busqueda, $options: 'i' } }
+      ];
+    }
+    
+    let rifas = await Rifa.find(query)
       .populate('creador', 'nombre fotoPerfil')
       .select('-numeros')
       .sort('-ventasTotales')
       .limit(8);
+
+    rifas = rifas.map(r => {
+      const obj = r.toObject();
+      obj.numerosDisponibles = r.numerosDisponibles;
+      return obj;
+    });
 
     res.json({ rifas });
   } catch (error) {
@@ -95,17 +156,33 @@ router.get('/mas-vendidas', async (req, res) => {
 // GET /api/rifas/proximas - Rifas próximas a sortear
 router.get('/proximas', async (req, res) => {
   try {
+    const { busqueda } = req.query;
     const ahora = new Date();
     const proximasSemana = new Date(ahora.getTime() + 7 * 24 * 60 * 60 * 1000);
     
-    const rifas = await Rifa.find({ 
+    const query = { 
       estado: 'activa',
       fechaSorteo: { $gte: ahora, $lte: proximasSemana }
-    })
+    };
+    
+    if (busqueda) {
+      query.$or = [
+        { nombre: { $regex: busqueda, $options: 'i' } },
+        { loteria: { $regex: busqueda, $options: 'i' } }
+      ];
+    }
+    
+    let rifas = await Rifa.find(query)
       .populate('creador', 'nombre fotoPerfil')
       .select('-numeros')
       .sort('fechaSorteo')
       .limit(8);
+
+    rifas = rifas.map(r => {
+      const obj = r.toObject();
+      obj.numerosDisponibles = r.numerosDisponibles;
+      return obj;
+    });
 
     res.json({ rifas });
   } catch (error) {
@@ -116,11 +193,27 @@ router.get('/proximas', async (req, res) => {
 // GET /api/rifas/recientes - Rifas recientes
 router.get('/recientes', async (req, res) => {
   try {
-    const rifas = await Rifa.find({ estado: 'activa' })
+    const { busqueda } = req.query;
+    const query = { estado: 'activa' };
+    
+    if (busqueda) {
+      query.$or = [
+        { nombre: { $regex: busqueda, $options: 'i' } },
+        { loteria: { $regex: busqueda, $options: 'i' } }
+      ];
+    }
+    
+    let rifas = await Rifa.find(query)
       .populate('creador', 'nombre fotoPerfil')
       .select('-numeros')
       .sort('-fechaCreacion')
       .limit(8);
+
+    rifas = rifas.map(r => {
+      const obj = r.toObject();
+      obj.numerosDisponibles = r.numerosDisponibles;
+      return obj;
+    });
 
     res.json({ rifas });
   } catch (error) {

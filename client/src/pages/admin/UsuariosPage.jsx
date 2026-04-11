@@ -35,11 +35,23 @@ const UsuariosPage = () => {
     try {
       if (accion === 'bloquear') {
         await usuarioService.bloquear(id);
+        alert('Usuario bloqueado exitosamente');
       } else if (accion === 'desbloquear') {
         await usuarioService.desbloquear(id);
+        alert('Usuario desbloqueado exitosamente');
       } else if (accion === 'eliminar') {
         if (window.confirm('¿Estás seguro de eliminar este usuario?')) {
           await usuarioService.eliminar(id);
+          alert('Usuario eliminado exitosamente');
+        }
+      } else if (accion === 'editar') {
+        const usuario = usuarios.find(u => u._id === id);
+        if (usuario) {
+          const nuevoNombre = window.prompt('Nuevo nombre:', usuario.nombre);
+          if (nuevoNombre && nuevoNombre !== usuario.nombre) {
+            await usuarioService.actualizar(id, { nombre: nuevoNombre });
+            alert('Usuario actualizado exitosamente');
+          }
         }
       }
       cargarUsuarios();
@@ -97,9 +109,18 @@ const UsuariosPage = () => {
               ),
               title: 'Editar',
               variant: 'edit',
-              onClick: () => console.log('Editar', user._id)
+              onClick: () => handleAccionUsuario(user._id, 'editar')
             },
-            {
+            user.estado === 'bloqueado' ? {
+              icon: (
+                <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M8 11V7a4 4 0 118 0m-4 8v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2z" />
+                </svg>
+              ),
+              title: 'Desbloquear',
+              variant: 'approve',
+              onClick: () => handleAccionUsuario(user._id, 'desbloquear')
+            } : {
               icon: (
                 <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                   <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M18.364 18.364A9 9 0 005.636 5.636m12.728 12.728A9 9 0 015.636 5.636m12.728 12.728L5.636 5.636" />

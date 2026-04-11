@@ -109,18 +109,88 @@ router.post('/recuperar-password', async (req, res) => {
   try {
     const { email } = req.body;
 
+    if (!email) {
+      return res.status(400).json({ message: 'Email es requerido' });
+    }
+
     const usuario = await Usuario.findOne({ email });
     if (!usuario) {
-      // No revelar si el email existe o no por seguridad
       return res.json({ message: 'Si el email existe, recibirás un enlace de recuperación' });
     }
 
-    // En producción, aquí se enviaría un email con el enlace de recuperación
-    // Por ahora solo simulamos la respuesta
-    res.json({ message: 'Enlace de recuperación enviado (simulado)' });
+    const crypto = require('crypto');
+    const token = crypto.randomBytes(32).toString('hex');
+    const expiracion = new Date(Date.now() + 3600000);
+
+    usuario.resetToken = token;
+    usuario.resetTokenExpiracion = expiracion;
+    await usuario.save();
+
+    const resetUrl = `${process.env.FRONTEND_URL || 'http://localhost:5173'}/reset-password?token=${token}`;
+
+    console.log(`🔑 Token de recuperación para ${email}: ${token}`);
+    console.log(`📧 Enlace de recuperación: ${resetUrl}`);
+
+    res.json({ 
+      message: 'Enlace de recuperación generado',
+      debugUrl: resetUrl,
+      simulated: true
+    });
   } catch (error) {
     console.error('Error en recuperación:', error);
     res.status(500).json({ message: 'Error al procesar solicitud', error: error.message });
+  }
+});
+
+// POST /api/auth/reset-password - Restablecer contraseña con token
+router.post('/reset-password', async (req, res) => {
+  try {
+    const { token, password } = req.body;
+
+    if (!token || !password) {
+      return res.status(400).json({ message: 'Token y nueva contraseña son requeridos' });
+    }
+
+    if (password.length < 6) {
+      return res.status(400).json({ message: 'La contraseña debe tener al menos 6 caracteres' });
+    }
+
+    const usuario = await Usuario.findOne({
+      resetToken: token,
+      resetTokenExpiracion: { $gt: new Date() }
+    });
+
+    if (!usuario) {
+      return res.status(400).json({ message: 'Token inválido o expirado' });
+    }
+
+    usuario.password = password;
+    usuario.resetToken = undefined;
+    usuario.resetTokenExpiracion = undefined;
+    await usuario.save();
+
+    res.json({ message: 'Contraseña restablecida exitosamente' });
+  } catch (error) {
+    console.error('Error en reset:', error);
+    res.status(500).json({ message: 'Error al restablecer contraseña', error: error.message });
+  }
+});
+
+// GET /api/auth/verificar-token - Verificar token de recuperación
+router.get('/verificar-token/:token', async (req, res) => {
+  try {
+    const usuario = await Usuario.findOne({
+      resetToken: req.params.token,
+      resetTokenExpiracion: { $gt: new Date() }
+    });
+
+    if (!usuario) {
+      return res.status(400).json({ valid: false, message: 'Token inválido o expirado' });
+    }
+
+    res.json({ valid: true, message: 'Token válido' });
+  } catch (error) {
+    res.status(500).json({ message: 'Error verificando token' });
   }
 });
 
